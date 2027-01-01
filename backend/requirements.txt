@@ -19,7 +19,7 @@
 # and multi-tenant RBAC. Cybertob uses chromadb.PersistentClient in-process
 # and exposes no Chroma HTTP API; re-check the ignores if that ever changes.
 
-fastapi==0.139.2
+fastapi==0.170.2
 # Uvicorn's "standard" extra is listed explicitly instead of as
 # uvicorn[standard]. The extra pulls uvloop on Linux but not on Windows, so
 # a single hash lock generated on the live Windows machine would fail on
