@@ -33,7 +33,7 @@ websockets==17.4
 # JWT + password hashing (replaces abandoned python-jose/passlib)
 PyJWT==2.15.1
 bcrypt==5.0.0
-cryptography==50.0.2
+cryptography==51.0.1
 pydantic==2.13.4
 python-dotenv==1.2.2
 # Renders the trusted Privacy Policy / Terms Markdown files for the public
