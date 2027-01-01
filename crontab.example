@@ -1,0 +1,42 @@
+# Crontab entries for Cybertob maintenance
+#
+# NOTE FOR THIS MACHINE (Windows): cron does not exist on Windows. The
+# equivalent is the Windows Task Scheduler (taskschd.msc). The entries below
+# remain useful on any Linux server or VPS deployment (crontab format).
+#
+# Install with: crontab crontab.example
+# Or add to your user crontab with: crontab -e
+#
+# Adjust paths to match your deployment:
+# - VENV_PYTHON: path to your virtual environment's python
+# - PROJECT_ROOT: path to this Cybertob project
+#
+# Example for a typical Linux deployment:
+# VENV_PYTHON=/home/cybertob/venv/bin/python
+# PROJECT_ROOT=/home/cybertob/Cybertob
+#
+# Example for a systemd service or Docker, use absolute paths directly.
+
+VENV_PYTHON=/path/to/venv/bin/python
+PROJECT_ROOT=/path/to/Cybertob
+
+# Daily at 03:00 - clean up expired refresh tokens
+# Prevents the refresh_tokens table from growing indefinitely.
+0 3 * * * $VENV_PYTHON $PROJECT_ROOT/scripts/cleanup_tokens.py >> $PROJECT_ROOT/logs/token_cleanup.log 2>&1
+
+# Daily at 03:30 - full backup (database + uploads + vector DB)
+# Keeps last 14 days of backups automatically.
+30 3 * * * $VENV_PYTHON $PROJECT_ROOT/scripts/backup_db.py >> $PROJECT_ROOT/logs/backup.log 2>&1
+
+# Weekly on Sunday at 04:00 - vacuum database (reclaim space, optimize)
+# 0 4 * * 0 $VENV_PYTHON -c "import sqlite3; sqlite3.connect('$PROJECT_ROOT/backend/data/cybertob.db').execute('VACUUM')" >> $PROJECT_ROOT/logs/vacuum.log 2>&1
+
+# Monthly on 1st at 05:00 - clean up old log files (older than 30 days)
+# 0 5 1 * * find $PROJECT_ROOT/logs -name "*.log" -mtime +30 -delete
+
+# Tips:
+# - Create logs directory: mkdir -p $PROJECT_ROOT/logs
+# - Test a command first by running it manually
+# - Check cron logs: journalctl -u cron (or /var/log/cron)
+# - For Windows, use Task Scheduler with the same python script paths
+"

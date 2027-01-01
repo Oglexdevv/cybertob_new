@@ -1,0 +1,32 @@
+__pycache__/
+*.pyc
+.env
+backend/data/cybertob.db
+backend/data/chroma/
+backend/data/*.log*
+.venv/
+venv/
+backend/data/uploads/
+backups/
+
+# Evaluation output is generated locally; questions.json is the source.
+evaluation/results/
+
+# 2FA enrollment pages contain live TOTP secrets. Keep them out of git even
+# if someone saves the browser page into the project folder by accident.
+*2FA enrollment*.html
+cybertob_2fa_*.html
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
+
+# Machine-specific owner-only task scripts (paths are local).
+scripts/ensure_backend_running.vbs
+scripts/fix_daily_tasks.ps1
+backend/data/fix_tasks_result.txt
+
+# Local cloudflared config (may contain tunnel creds). Use the .example.
+cloudflared-config.yml

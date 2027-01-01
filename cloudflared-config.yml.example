@@ -1,0 +1,42 @@
+# cloudflared config.yml (TEMPLATE - not used by the running deployment)
+#
+# The real tunnel is registered as a Windows service ("Cloudflared") and runs
+# with a TOKEN, so its ingress rules are managed remotely in the Cloudflare
+# Zero Trust dashboard, NOT in any local config.yml. A local config/run
+# combination IGNORES the dashboard ingress and has caused outages.
+# Check your own deployment notes before touching anything.
+#
+# If you must ever run a manual connector: generate a FRESH token first
+# (cloudflared tunnel token <TUNNEL_ID>) and never reuse a pasted one.
+#
+# To use this template: copy to ~/.cloudflared/config.yml (Linux/macOS) or
+# %USERPROFILE%\.cloudflared\config.yml (Windows), replace the placeholders,
+# and run `cloudflared tunnel run`. The real config.yml must stay out of git.
+
+tunnel: <TUNNEL_ID>
+credentials-file: /path/to/your/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: api.<YOUR_DOMAIN>
+    service: http://127.0.0.1:8000
+    originRequest:
+      httpHostHeader: api.<YOUR_DOMAIN>
+      connectTimeout: 30s
+      tlsTimeout: 10s
+
+  - hostname: <YOUR_DOMAIN>
+    service: http://127.0.0.1:8000
+    originRequest:
+      httpHostHeader: <YOUR_DOMAIN>
+      connectTimeout: 30s
+      tlsTimeout: 10s
+
+  - hostname: www.<YOUR_DOMAIN>
+    service: http://127.0.0.1:8000
+    originRequest:
+      httpHostHeader: www.<YOUR_DOMAIN>
+      connectTimeout: 30s
+      tlsTimeout: 10s
+
+  - service: http_status:404
+"

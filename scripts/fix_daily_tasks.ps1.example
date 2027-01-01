@@ -1,0 +1,76 @@
+# One-shot elevated fix for the two daily Cybertob maintenance tasks (template).
+#
+# Copy this file to fix_daily_tasks.ps1 (same folder), replace <PROJECT_ROOT>
+# and <PYTHON_PATH> with your local values, then run it from an elevated
+# PowerShell as documented below. The real .ps1 is gitignored so your local
+# paths never reach the repo.
+#
+# WHY THIS EXISTS
+# The backup and cleanup tasks were registered with the Task Scheduler
+# defaults (DisallowStartIfOnBatteries=True, StopIfGoingOnBatteries=True),
+# which skip runs on battery. This script re-registers them with the correct
+# power settings, catch-up enabled, and an explicit working directory.
+#
+# HOW TO RUN
+#   1. Right-click PowerShell -> "Run as administrator".
+#   2. cd "<PROJECT_ROOT>"
+#   3. powershell -ExecutionPolicy Bypass -File scripts\fix_daily_tasks.ps1
+#   4. Read backend\data\fix_tasks_result.txt to confirm both say OK.
+
+$ErrorActionPreference = "Continue"
+$root = "<PROJECT_ROOT>"
+$outFile = Join-Path $root "backend\data\fix_tasks_result.txt"
+
+$pythonw = "<PYTHON_PATH>"
+if (-not (Test-Path $pythonw)) {
+    "FAIL: pythonw.exe not found at $pythonw" | Out-File $outFile -Append
+    exit 1
+}
+
+"=== fix run at $(Get-Date) ===" | Out-File $outFile -Append
+"pythonw: $pythonw" | Out-File $outFile -Append
+
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+
+$backup = New-ScheduledTaskAction `
+    -Execute $pythonw `
+    -Argument ('"' + $root + '\scripts\backup_db.py"') `
+    -WorkingDirectory $root
+$triggerB = New-ScheduledTaskTrigger -Daily -At "06:00"
+
+$cleanup = New-ScheduledTaskAction `
+    -Execute $pythonw `
+    -Argument ('"' + $root + '\scripts\cleanup_tokens.py"') `
+    -WorkingDirectory $root
+$triggerC = New-ScheduledTaskTrigger -Daily -At "06:07"
+
+try {
+    Register-ScheduledTask `
+        -TaskName "Cybertob Database Backup" `
+        -Action $backup -Trigger $triggerB -Settings $settings -Force `
+        -Description "Daily 06:00: snapshot DB+uploads+chroma into backups/ (windowless pythonw)." |
+        Out-Null
+    $t = Get-ScheduledTask -TaskName "Cybertob Database Backup"
+    "OK: Cybertob Database Backup registered" | Out-File $outFile -Append
+} catch {
+    "FAIL backup: $($_.Exception.Message)" | Out-File $outFile -Append
+}
+
+try {
+    Register-ScheduledTask `
+        -TaskName "Cybertob Token Cleanup" `
+        -Action $cleanup -Trigger $triggerC -Settings $settings -Force `
+        -Description "Daily 06:07: delete expired tokens and prune expired shared caches (windowless pythonw)." |
+        Out-Null
+    $t = Get-ScheduledTask -TaskName "Cybertob Token Cleanup"
+    "OK: Cybertob Token Cleanup registered" | Out-File $outFile -Append
+} catch {
+    "FAIL cleanup: $($_.Exception.Message)" | Out-File $outFile -Append
+}
+
+"=== done ===" | Out-File $outFile -Append
+"

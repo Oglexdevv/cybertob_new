@@ -1,0 +1,29 @@
+services:
+  searxng:
+    # Pinned by digest, not by ":latest". A silent upstream update could
+    # change the behaviour of a service that sees every search query.
+    # This digest is searxng/searxng:latest as pulled on 2026-11-02.
+    image: searxng/searxng@sha256:11a9b34cdc0b1ec2b991470a2762ecb5a1a531898289fb51dcd015260450729e
+    container_name: cybertob-searxng
+    ports:
+      # Loopback only. Docker would otherwise publish SearXNG on every
+      # interface, which exposes an unauthenticated search proxy to the
+      # local network (coffee-shop / hotel Wi-Fi). The backend reaches it
+      # at http://localhost:8080 either way.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./searxng:/etc/searxng:ro
+      - ./searxng/limiter.toml:/etc/searxng/limiter.toml:ro
+    environment:
+      - SEARXNG_BIND_ADDRESS=0.0.0.0
+      # Read from the gitignored .env. Compose refuses to start the
+      # container if the value is missing rather than falling back to a
+      # committed default.
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?SEARXNG_SECRET must be set in .env}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

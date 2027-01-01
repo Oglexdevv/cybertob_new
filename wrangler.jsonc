@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wrangler-cybertob",
+  "compatibility_date": "2026-10-19",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "frontend"
+  }
+}
+// ⚠️ DO NOT RUN "npx wrangler deploy" WITH THIS CONFIG!
+//
+// On 2026-10-23 this config was deployed (wrangler deploy) and the resulting
+// Worker took over cybertob.com with static asset serving. It served
+// index.html but broke /static/style.css and /static/app.js (404) — the site
+// lost all CSS/JS and the Turnstile CAPTCHA (which is rendered by JS).
+// api.cybertob.com also needs THIS FastAPI server, not a Worker.
+//
+// The correct architecture (already in place):
+//   cybertob.com  ─┐
+//   www.cybertob.com ├─ Cloudflare Tunnel (cloudflared service) → http://localhost:8000
+//   api.cybertob.com┘        (this FastAPI app serves site + API + /static)
+//
+// If you want this file deleted, or want Workers for other purposes, ask
+// first — deleting/redeploying it can take the whole site down.

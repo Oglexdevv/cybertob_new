@@ -1,0 +1,44 @@
+name: Cybertob Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        # Pinned to a commit SHA, not a moving tag.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          # Match the version the live server runs, not the oldest one that
+          # happens to work. A 3.12-only CI misses 3.14 behaviour changes.
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements.lock
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r backend/requirements.lock
+          pip install pytest==9.1.1
+
+      - name: Check dependency consistency
+        run: python -m pip check
+
+      - name: Run tests
+        run: python3 -m pytest tests/ -v

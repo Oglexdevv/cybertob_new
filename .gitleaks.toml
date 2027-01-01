@@ -1,0 +1,18 @@
+# Extend the default Gitleaks rules rather than replacing them.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "searxng-secret-key"
+description = "A SearXNG secret_key committed into settings.yml"
+# Colon-only on purpose: an environment variable named SECRET_KEY= is
+# not a leaked YAML setting, and .env.example legitimately contains a
+# placeholder. The value must look like a real secret (16+ characters).
+regex = '''(?i)secret_key\s*:\s*["']?[A-Za-z0-9+/=_-]{16,}["']?'''
+tags = ["secret", "searxng"]
+
+[allowlist]
+description = "Test fixtures contain obviously fake secrets (sk-abc..., base64 'helloworld...') to verify redaction."
+paths = [
+  '''tests/test_log_redaction.py''',
+]

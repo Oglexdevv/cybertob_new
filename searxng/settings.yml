@@ -1,0 +1,73 @@
+use_default_settings: true
+
+server:
+  # The secret key is supplied by the SEARXNG_SECRET environment variable
+  # (see docker-compose.yml and .env). Never commit it here again: this
+  # file is public in the repository history.
+  image_proxy: true
+  limiter: false
+  # 0.0.0.0 here is the container's own interface (required for the healthcheck
+  # and for Docker port mapping). The host-side mapping in docker-compose.yml
+  # is 127.0.0.1:8080:8080, so SearXNG is never reachable from the LAN.
+  bind_address: "0.0.0.0"
+  port: 8080
+
+search:
+  formats:
+    - html
+    - json
+
+# Disable bot detection for local development
+# Without this, SearXNG blocks requests missing X-Forwarded-For/X-Real-IP headers
+botdetection:
+  enabled: false
+
+# Use only engines that work well for self-hosted instances
+# DuckDuckGo, Brave, Google CSE, Startpage get rate limited/CAPTCHA'd
+# searchmysite, wiby, wikipedia, qwant, bing, duckduckgo work better
+engines:
+  - name: searchmysite
+    engine: searchmysite
+    shortcut: sms
+    categories: [general]
+    weight: 1.0
+  - name: wiby
+    engine: wiby
+    shortcut: wib
+    categories: [general]
+    weight: 1.0
+  - name: wikipedia
+    engine: wikipedia
+    categories: [general]
+    weight: 1.0
+  - name: qwant
+    engine: qwant
+    shortcut: qw
+    categories: [general]
+    weight: 1.0
+  - name: bing
+    engine: bing
+    categories: [general]
+    weight: 1.0
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: d
+    categories: [general]
+    weight: 1.0
+  - name: brave
+    engine: brave
+    categories: [general]
+    weight: 0.5
+    disabled: true
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    categories: [general]
+    weight: 0.5
+    disabled: true
+  - name: google_cse
+    engine: google_cse
+    shortcut: gcs
+    categories: [general]
+    weight: 0.5
+    disabled: true

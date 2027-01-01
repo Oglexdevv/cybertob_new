@@ -1,0 +1,55 @@
+Option Explicit
+
+' Cybertob backend watchdog (template).
+' Copy this file to ensure_backend_running.vbs (same folder) and replace
+' <PROJECT_ROOT> and <PYTHON_PATH> with your local values, then register the
+' Task Scheduler task that calls wscript.exe on the real .vbs.
+' The real .vbs is gitignored so your local paths never reach the repo.
+
+Dim projectDir, pythonPath
+projectDir = "<PROJECT_ROOT>"
+pythonPath = "<PYTHON_PATH>"
+
+Dim http, healthy, sendErr, shell, cmdLine, fso, trace
+healthy = False
+sendErr = ""
+
+On Error Resume Next
+Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
+If Err.Number <> 0 Then
+    sendErr = "WinHttp create failed #" & Err.Number & ": " & Err.Description
+    Err.Clear
+End If
+
+If sendErr = "" Then
+    http.SetTimeouts 3000, 3000, 3000, 3000
+    http.Open "GET", "http://127.0.0.1:8000/health", False
+    http.Send
+    If Err.Number <> 0 Then
+        sendErr = "send failed #" & Err.Number & ": " & Err.Description
+    Else
+        If http.Status = 200 Then healthy = True
+    End If
+End If
+On Error GoTo 0
+Err.Clear
+
+If Not healthy Then
+    Set shell = CreateObject("WScript.Shell")
+    shell.CurrentDirectory = projectDir
+    Dim q
+    q = Chr(34)
+    cmdLine = "cmd /c " & q & q & pythonPath & q & _
+              " -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-server-header --no-access-log > " & _
+              q & projectDir & "\backend\data\watchdog_out.log" & q & _
+              " 2> " & q & projectDir & "\backend\data\watchdog_err.log" & q & q
+    shell.Run cmdLine, 0, False
+End If
+
+On Error Resume Next
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set trace = fso.OpenTextFile(projectDir & "\backend\data\watchdog.log", 8, True)
+trace.WriteLine Now & " healthy=" & healthy & " error=" & sendErr & " launched=" & (Not healthy) & " cmd=" & cmdLine
+trace.Close
+On Error GoTo 0
+"

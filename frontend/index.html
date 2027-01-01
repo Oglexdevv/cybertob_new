@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Cybertob — private AI workspace</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><circle cx='14' cy='14' r='11' fill='none' stroke='%23C08A3E' stroke-width='1.5'/><path d='M14 7 L14 14 L19 17' fill='none' stroke='%23C08A3E' stroke-width='1.5' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/vendor/openui/openui-styles.css?v=0.2.2">
+<link rel="stylesheet" href="/static/style.css?v=20261130ae">
+<!-- Cloudflare Turnstile CAPTCHA - explicit render -->
+<script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+
+<div id="app">
+
+  <div id="auth-view">
+    <div class="auth-shell">
+      <aside class="auth-aside" aria-label="About Cybertob">
+        <div class="auth-aside-brand">
+          <svg class="seal" viewBox="0 0 28 28" aria-hidden="true">
+            <circle class="ring" cx="14" cy="14" r="11"/>
+            <path d="M14 7 L14 14 L19 17" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          </svg>
+          <span>Cybertob</span>
+        </div>
+        <h2 class="auth-headline">A private AI workspace that stays yours.</h2>
+        <p class="auth-lede">
+          Ask questions, work through documents, and keep the threads that
+          matter — all answered by a model running on a single machine, not
+          on someone else's platform.
+        </p>
+        <ul class="auth-points">
+          <li>
+            <span class="point-mark" aria-hidden="true"></span>
+            <div>
+              <strong>Invite-only beta</strong>
+              <span>Small on purpose. Free while it is being tested.</span>
+            </div>
+          </li>
+          <li>
+            <span class="point-mark" aria-hidden="true"></span>
+            <div>
+              <strong>Two-factor sign-in</strong>
+              <span>Your account is protected by a code on your phone.</span>
+            </div>
+          </li>
+          <li>
+            <span class="point-mark" aria-hidden="true"></span>
+            <div>
+              <strong>You stay in control</strong>
+              <span>Export or delete your data whenever you want.</span>
+            </div>
+          </li>
+        </ul>
+        <p class="auth-aside-note">Cybertob is an AI assistant and can be wrong. Check anything important.</p>
+      </aside>
+
+      <div class="auth-card">
+        <div class="auth-brand">
+          <svg class="seal" viewBox="0 0 28 28" aria-hidden="true">
+            <circle class="ring" cx="14" cy="14" r="11"/>
+            <path d="M14 7 L14 14 L19 17" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <h1>Cybertob</h1>
+            <div class="tagline">local-first · yours alone</div>
+          </div>
+        </div>
+
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tab-login">Log in</button>
+          <button class="auth-tab" id="tab-signup">Sign up</button>
+        </div>
+
+        <div id="auth-error" class="auth-error hidden"></div>
+
+        <form id="auth-form">
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" type="text" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="password-wrap">
+              <input id="password" type="password" autocomplete="current-password" required />
+              <button type="button" class="reveal-btn" id="toggle-password"
+                      aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <div class="hint" id="password-hint"></div>
+            <div class="hint caps-hint hidden" id="caps-hint" aria-live="polite">Caps Lock is on.</div>
+          </div>
+          <div class="field hidden" id="invite-code-field">
+            <label for="invite-code">Invite code</label>
+            <input id="invite-code" type="text" autocomplete="off" />
+          </div>
+          <!-- Cloudflare Turnstile widget - explicit render (loaded via JS) -->
+          <div class="field" id="turnstile-widget">
+            <div id="turnstile-container"></div>
+          </div>
+          <button type="submit" class="btn-primary" id="auth-submit">Log in</button>
+        </form>
+
+        <p class="auth-legal">
+          By creating an account you agree to the
+          <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+          ,
+          <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+          and
+          <a href="/about" target="_blank" rel="noopener">what Cybertob is</a>.
+          You must be 18 or older. Cybertob is an AI assistant and can be wrong.
+        </p>
+
+        <!-- First-login 2FA setup. Shown only when /login returns 202 with
+             an enrollment token; it is not part of the auth form, so the
+             browser's form validation can never block it. -->
+        <div id="enrollment-panel" class="hidden">
+          <h2 class="panel-title">Set up two-factor authentication</h2>
+          <p class="panel-intro">
+            Scan this code with an authenticator app (Google Authenticator,
+            Authy, 1Password, etc.), then enter the 6-digit code it shows.
+          </p>
+          <div class="qr-wrap">
+            <img id="enroll-qr" alt="Two-factor authentication QR code" />
+          </div>
+          <div class="secret-row">
+            <span>Can't scan it?</span>
+            <code id="enroll-secret"></code>
+          </div>
+          <div class="field">
+            <label for="enroll-code">6-digit code</label>
+            <input id="enroll-code" type="text" inputmode="numeric"
+                   maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"
+                   placeholder="123456" />
+          </div>
+          <div id="enroll-error" class="auth-error hidden"></div>
+          <button type="button" class="btn-primary" id="enroll-submit">Enable 2FA</button>
+          <button type="button" class="link-btn" id="enroll-cancel">Back to login</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="chat-view">
+    <aside class="sidebar" id="sidebar">
+      <button type="button" class="sidebar-close" id="sidebar-close"
+              aria-label="Close menu">&times;</button>
+
+      <div class="sidebar-head">
+        <div class="sidebar-brand">
+          <svg class="seal pulse" viewBox="0 0 28 28" id="header-seal" aria-hidden="true">
+            <circle class="ring" cx="14" cy="14" r="11"/>
+            <path d="M14 7 L14 14 L19 17" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          </svg>
+          <div class="brand-text">
+            <h1>Cybertob</h1>
+          </div>
+        </div>
+        <div class="sidebar-head-actions">
+          <span class="status-dot-wrap" title="Connection status">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="status-tooltip" id="status-text">connecting…</span>
+          </span>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark theme" title="Toggle theme">
+            <svg class="theme-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path class="sun" d="M10 3a7 7 0 100 14 7 7 0 000-14zm0 2a5 5 0 010 10V5z" fill="currentColor"/>
+              <path class="moon" d="M10 3a7 7 0 100 14 7 7 0 000-14zm0 2a5 5 0 010 10V5z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-primary">
+        <button type="button" class="new-chat-btn" id="new-chat-btn">
+          <svg class="new-chat-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6"
+                  fill="none" stroke-linecap="round"/>
+          </svg>
+          <span>New chat</span>
+        </button>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input type="search" id="thread-search" class="thread-search"
+                 placeholder="Search chats" aria-label="Search chats"
+                 autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
+
+      <div class="sidebar-section" id="chats-section">
+        <ul class="thread-list" id="thread-list"></ul>
+        <button type="button" class="link-btn" id="toggle-archived-btn" hidden>Show archived</button>
+      </div>
+
+      <div class="sidebar-tools">
+        <details class="sidebar-group">
+          <summary>
+            <svg class="group-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2l1.5 3 3.5.5-2.5 2.5.6 3.5L8 10 5.4 11.5l.6-3.5L3.5 5.5 7 5z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+            </svg>
+            <span class="group-label">Tools</span>
+            <svg class="group-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </summary>
+          <div class="sidebar-section">
+            <button type="button" class="link-btn" id="help-btn">How it works</button>
+            <button type="button" class="link-btn" id="memory-btn">Memory</button>
+            <button type="button" class="link-btn" id="knowledge-btn">Shared knowledge</button>
+          </div>
+          <div class="sidebar-section hidden" id="admin-section">
+            <button type="button" class="link-btn" id="admin-btn">Admin console</button>
+          </div>
+        </details>
+
+        <details class="sidebar-group">
+          <summary>
+            <svg class="group-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 2h7l3 3v9H3z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+              <path d="M10 2v3h3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+            </svg>
+            <span class="group-label">Files</span>
+            <svg class="group-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </summary>
+          <ul class="upload-list" id="upload-list"></ul>
+          <button class="link-btn" id="upload-btn">Upload a file</button>
+        </details>
+
+        <details class="sidebar-group">
+          <summary>
+            <svg class="group-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+              <path d="M5 7h6M5 10h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+            <span class="group-label">Sessions</span>
+            <svg class="group-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </summary>
+          <ul class="session-list" id="session-list"></ul>
+          <button class="link-btn danger" id="revoke-all-sessions-btn">Revoke other sessions</button>
+        </details>
+
+        <details class="sidebar-group">
+          <summary>
+            <svg class="group-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2a4 4 0 0 0-4 4v2H3v7h10V8H9V6a2 2 0 0 1 4 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="group-label">Security</span>
+            <svg class="group-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </summary>
+          <div class="security-line" id="two-factor-status">Checking 2FA…</div>
+          <button class="link-btn" id="backup-codes-btn">New backup codes</button>
+          <button class="link-btn" id="change-password-btn">Change password</button>
+        </details>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-legal">
+          <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/terms" target="_blank" rel="noopener">Terms</a>
+        </div>
+        <div class="account-area">
+          <div class="avatar-circle" id="avatar-circle" aria-hidden="true">A</div>
+          <div class="account-menu">
+            <button class="account-name-btn" id="username-display" title="Account menu"></button>
+            <div class="account-menu-dropdown" id="account-menu-dropdown">
+              <label class="toggle-line" for="shared-cache-toggle">
+                <input type="checkbox" id="shared-cache-toggle" />
+                <span>Reuse shared answers</span>
+              </label>
+              <p class="toggle-help">Off keeps your searches out of the shared cache.</p>
+              <button type="button" id="api-keys-btn">API keys</button>
+              <button type="button" id="export-btn">Export my data</button>
+              <button type="button" id="clear-all-chats-btn" class="danger">Clear all chats</button>
+              <button type="button" id="delete-account-btn" class="danger">Delete account</button>
+              <button type="button" id="account-settings-btn">Settings</button>
+              <button type="button" class="danger" id="logout-btn">Log out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+
+    <div class="main">
+      <div class="mobile-bar">
+        <button type="button" class="icon-btn menu-btn" id="menu-btn"
+                aria-label="Open menu" aria-controls="sidebar"
+                aria-expanded="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor"
+                  stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="mobile-title">
+          <svg class="seal" viewBox="0 0 28 28" aria-hidden="true">
+            <circle class="ring" cx="14" cy="14" r="11"/>
+            <path d="M14 7 L14 14 L19 17" stroke="currentColor" stroke-width="1.5"
+                  fill="none" stroke-linecap="round"/>
+          </svg>
+          <span>Cybertob</span>
+        </div>
+        <span class="status-dot" id="mobile-status-dot" aria-hidden="true"></span>
+      </div>
+
+      <header class="chat-topbar">
+        <div class="topbar-title">
+          <span id="topbar-chat-title">New chat</span>
+        </div>
+        <span class="local-only-badge hidden" id="local-only-badge">Local only</span>
+        <span class="beta-chip">Beta</span>
+      </header>
+
+      <div class="messages" id="messages">
+        <div class="messages-inner" id="messages-inner">
+          <div class="empty-state" id="empty-state">
+            <div class="empty-emblem">
+              <svg class="seal empty-seal" viewBox="0 0 28 28" aria-hidden="true">
+                <circle class="ring" cx="14" cy="14" r="11"/>
+                <path d="M14 7 L14 14 L19 17" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>How can I help today?</h3>
+            <p>Your conversation is stored on this laptop. Cybertob is an AI assistant and can be wrong.</p>
+            <div class="example-prompts">
+              <button type="button" class="example-prompt" data-prompt="Summarise the key points of a document I upload.">
+                <span class="example-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><path d="M5.5 2.5h6l3.5 3.5v11h-9.5z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/><path d="M11.5 2.5V6H15" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="example-title">Summarise a document</span>
+                <span class="example-sub">Upload a PDF or Word file</span>
+              </button>
+              <button type="button" class="example-prompt" data-prompt="What is happening in the news today?">
+                <span class="example-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M3 10h14M10 3a11 11 0 010 14M10 3a11 11 0 000 14" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
+                </span>
+                <span class="example-title">Search the web</span>
+                <span class="example-sub">Current info with sources</span>
+              </button>
+              <button type="button" class="example-prompt" data-prompt="Draft a polite email declining a meeting.">
+                <span class="example-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M3 5.5l7 5 7-5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="example-title">Draft an email</span>
+                <span class="example-sub">Clear, polite writing</span>
+              </button>
+              <button type="button" class="example-prompt" data-prompt="What can you do, and what should I not rely on you for?">
+                <span class="example-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M8 8a2 2 0 113.2 1.6c-.8.5-1.2 1-1.2 1.9" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="10" cy="14" r=".8" fill="currentColor"/></svg>
+                </span>
+                <span class="example-title">What can you do?</span>
+                <span class="example-sub">Skills and honest limits</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="scroll-bottom-btn hidden" id="scroll-bottom-btn"
+              aria-label="Scroll to bottom">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <div class="composer">
+        <div class="composer-stack">
+          <div class="ai-disclosure">
+            <span>Cybertob is an AI assistant and can be wrong. Check important answers.</span>
+            <a href="/privacy" target="_blank" rel="noopener">How your data is handled</a>
+          </div>
+          <div class="composer-inner">
+            <button class="icon-btn attach-btn" id="attach-btn" title="Attach a file" aria-label="Attach a file">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M13.8 8.2l-5 5a2.7 2.7 0 01-3.8-3.8l5.6-5.6a4 4 0 015.7 5.7l-5.7 5.7a5.4 5.4 0 01-7.6-7.6l5-5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="model-picker hidden" id="model-picker-wrap">
+              <label for="model-select">Local model</label>
+              <select id="model-select" aria-label="Choose a locally installed model"></select>
+            </div>
+            <textarea id="message-input" rows="1" placeholder="Message Cybertob…" aria-label="Message Cybertob"></textarea>
+            <button class="stop-btn hidden" id="stop-btn" type="button"
+                    aria-label="Stop generating">Stop</button>
+            <button class="icon-btn send-btn" id="send-btn" aria-label="Send message">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 16V4.5M5.2 9.3L10 4.5l4.8 4.8" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="composer-footer">
+            <button type="button" class="settings-btn" id="settings-btn" aria-label="Composer settings" title="Settings">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 6h12M4 10h12M4 14h12" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                <circle cx="7" cy="6" r="1.5" fill="currentColor"/>
+                <circle cx="13" cy="10" r="1.5" fill="currentColor"/>
+                <circle cx="9" cy="14" r="1.5" fill="currentColor"/>
+              </svg>
+              <span class="settings-indicator hidden" id="local-only-indicator" title="Local only mode is on"></span>
+            </button>
+            <div class="settings-popover hidden" id="settings-popover">
+              <div class="composer-option hidden" id="persona-picker">
+                <button type="button" class="menu-trigger" id="persona-btn"
+                        aria-haspopup="listbox" aria-expanded="false">
+                  <span class="menu-name">Style</span>
+                  <span class="menu-value" id="persona-value">Balanced</span>
+                  <svg class="menu-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor"
+                          stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <div class="menu-panel hidden" id="persona-menu" role="listbox"
+                     aria-label="Conversation style"></div>
+              </div>
+              <div class="composer-option hidden" id="tier-picker">
+                <button type="button" class="menu-trigger" id="tier-btn"
+                        aria-haspopup="listbox" aria-expanded="false">
+                  <span class="menu-name">Speed</span>
+                  <span class="menu-value" id="tier-value">Balanced</span>
+                  <svg class="menu-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor"
+                          stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <div class="menu-panel hidden" id="tier-menu" role="listbox"
+                     aria-label="Answer speed"></div>
+              </div>
+              <label class="local-toggle hidden" id="local-only-wrap">
+                <input type="checkbox" id="local-only-toggle" />
+                <span>Local only</span>
+              </label>
+            </div>
+            <div class="queue-status hidden" id="queue-status" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <span class="status-text">Connecting to queue…</span>
+          </div>
+          <span class="usage-pill" id="usage-hint"></span>
+            <span class="composer-hint-text hidden" id="composer-hint">Enter to send · Shift+Enter for new line</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Backup codes are shown in a body-level modal so the same panel works
+     during first-login enrollment (auth screen) and later regeneration
+     (chat screen). -->
+<div id="backup-modal" class="modal-backdrop hidden">
+  <div class="modal-card" role="dialog" aria-modal="true"
+       aria-labelledby="backup-title" tabindex="-1">
+    <h2 class="panel-title" id="backup-title">Save your backup codes</h2>
+    <p class="panel-intro">
+      Each code works once if you lose your phone. Store them somewhere
+      safe — they will not be shown again.
+    </p>
+    <ul class="backup-codes" id="backup-codes-list"></ul>
+    <button type="button" class="btn-primary" id="backup-continue">I saved them — continue</button>
+  </div>
+</div>
+
+<div id="memory-modal" class="modal-backdrop hidden">
+  <div class="modal-card" role="dialog" aria-modal="true"
+       aria-labelledby="memory-title" tabindex="-1">
+    <h2 class="panel-title" id="memory-title">What Cybertob remembers</h2>
+    <p class="panel-intro">
+      These are facts Cybertob saved so it can answer you better later.
+      Delete anything you no longer want it to use.
+    </p>
+    <ul class="memory-list" id="memory-list"></ul>
+    <p class="memory-note" id="memory-note"></p>
+    <div class="memory-actions">
+      <button type="button" class="btn-ghost danger" id="memory-clear"
+              hidden>Forget everything</button>
+      <button type="button" class="btn-primary" id="memory-close">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="knowledge-modal" class="modal-backdrop hidden">
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true"
+       aria-labelledby="knowledge-title" tabindex="-1">
+    <div class="modal-head">
+      <h2 class="panel-title" id="knowledge-title">Shared knowledge</h2>
+      <button type="button" class="modal-close" id="knowledge-close"
+              aria-label="Close shared knowledge">&times;</button>
+    </div>
+    <p class="panel-intro">
+      Answers that were checked against independent sources. Everything
+      else stays private to the person who asked.
+    </p>
+    <input type="search" id="knowledge-search" class="thread-search"
+           placeholder="Search verified answers…" aria-label="Search shared knowledge"
+           autocomplete="off" spellcheck="false" />
+    <div class="knowledge-list" id="knowledge-list"></div>
+    <button type="button" class="btn-primary" id="knowledge-done">Done</button>
+  </div>
+</div>
+
+<div id="api-keys-modal" class="modal-backdrop hidden">
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true"
+       aria-labelledby="api-keys-title" tabindex="-1">
+    <div class="modal-head">
+      <h2 class="panel-title" id="api-keys-title">API keys</h2>
+      <button type="button" class="modal-close" id="api-keys-close"
+              aria-label="Close API keys">&times;</button>
+    </div>
+    <p class="panel-intro">
+      A key lets a script or another tool ask Cybertob questions without a
+      browser. A key can use chat and list models; it cannot change your
+      account or open the admin console. Treat it like a password.
+    </p>
+    <div class="api-key-form">
+      <input type="text" id="api-key-label" class="thread-search"
+             maxlength="60" placeholder="What is this key for? (optional)"
+             aria-label="Key label" autocomplete="off" />
+      <button type="button" class="btn-primary" id="api-key-create">Create key</button>
+    </div>
+    <div class="api-key-result hidden" id="api-key-result">
+      <p id="api-key-result-text">Copy this key now; it cannot be shown again.</p>
+      <code class="invite-code api-key-secret" id="api-key-secret"></code>
+      <button type="button" class="link-btn" id="api-key-copy">Copy key</button>
+    </div>
+    <p class="muted-item" id="api-key-status"></p>
+    <ul class="api-key-list" id="api-key-list"></ul>
+    <button type="button" class="btn-primary" id="api-keys-done">Done</button>
+  </div>
+</div>
+
+<!-- One-time orientation. The flag lives in the account (not the browser),
+     so dismissing it here also dismisses it on a second device. It stays
+     reachable from Tools → How it works. -->
+<div id="welcome-modal" class="modal-backdrop hidden">
+  <div class="modal-card" role="dialog" aria-modal="true"
+       aria-labelledby="welcome-title" tabindex="-1">
+    <div class="modal-head">
+      <h2 class="panel-title" id="welcome-title">Welcome to Cybertob</h2>
+      <button type="button" class="modal-close" id="welcome-close"
+              aria-label="Close the welcome guide">&times;</button>
+    </div>
+    <ul class="welcome-list">
+      <li><strong>Ask in plain language.</strong> There are no commands to
+        learn; a question, a draft or a messy paragraph all work.</li>
+      <li><strong>Answers can take a moment.</strong> The model runs on one
+        laptop, so a busy moment means a short wait in the queue.</li>
+      <li><strong>Files and memory.</strong> Upload a document from
+        <em>Files</em> and ask about it. <em>Memory</em> keeps facts you
+        choose to share, and you can remove any of them.</li>
+      <li><strong>Your data stays yours.</strong> Conversations are stored
+        on this laptop. <em>Account</em> can export or delete everything,
+        and <em>Privacy</em> explains what is kept and for how long.</li>
+    </ul>
+    <button type="button" class="btn-primary" id="welcome-start">Start chatting</button>
+  </div>
+</div>
+
+<div id="admin-modal" class="modal-backdrop hidden">
+  <div class="modal-card modal-wide admin-card" role="dialog" aria-modal="true"
+       aria-labelledby="admin-title" tabindex="-1">
+    <div class="modal-head">
+      <h2 class="panel-title" id="admin-title">Admin console</h2>
+      <button type="button" class="modal-close" id="admin-close"
+              aria-label="Close admin console">&times;</button>
+    </div>
+    <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" class="admin-tab active" data-admin-tab="overview" role="tab" aria-selected="true" tabindex="0">Overview</button>
+      <button type="button" class="admin-tab" data-admin-tab="activity" role="tab" aria-selected="false" tabindex="-1">Activity</button>
+      <button type="button" class="admin-tab" data-admin-tab="users" role="tab" aria-selected="false" tabindex="-1">Users</button>
+      <button type="button" class="admin-tab" data-admin-tab="invites" role="tab" aria-selected="false" tabindex="-1">Invites</button>
+      <button type="button" class="admin-tab" data-admin-tab="knowledge" role="tab" aria-selected="false" tabindex="-1">Knowledge</button>
+      <button type="button" class="admin-tab" data-admin-tab="audit" role="tab" aria-selected="false" tabindex="-1">Audit</button>
+    </div>
+    <div class="admin-content" id="admin-content" aria-live="polite"></div>
+  </div>
+</div>
+
+<input type="file" id="file-input" class="hidden" />
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/vendor/openui/openui-bundle.min.js?v=0.2.2" defer></script>
+<script src="/static/app.js?v=20261130ae" defer></script>
+
+</body>
+</html>
